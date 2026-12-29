@@ -1,0 +1,20 @@
+{
+  "name": "pearls-backend",
+  "version": "1.0.0",
+  "description": "Backend + Toko Panel Zupazupazuu Pearls (checkout pakai kode)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "better-sqlite3": "^11.10.0",
+    "exceljs": "^4.4.0",
+    "express": "^5.3.0",
+    "multer": "^2.5.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "private": true
+}

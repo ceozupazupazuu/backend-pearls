@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Toko Panel · Zupazupazuu Pearls</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a1634; --card:#112250; --card2:#0d1b41; --line:#21376e; --line2:#33508f;
+    --ivory:#eaf0fb; --dim:#b4c2df; --mute:#8c9dc4; --accent:#e6cfcb; --accent-light:#f3e4e1;
+    --ok:#8fd0a4; --warn:#ecc57a; --info:#8fb8ee; --bad:#f0958b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ivory);font-family:'Jost',system-ui,sans-serif;font-size:14px;line-height:1.45}
+  h1,h2,h3{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600}
+  .stat .v,.order .no,.brand{font-weight:600;font-variant-numeric:lining-nums}
+  button,input,select,textarea{font:inherit;color:inherit}
+  a{color:var(--accent-light)}
+  .hidden{display:none!important}
+
+  /* login */
+  #login{min-height:100vh;display:grid;place-items:center;padding:24px}
+  .login-box{width:100%;max-width:340px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:32px}
+  .login-box h1{font-size:22px;color:var(--accent-light);margin-bottom:4px}
+  .login-box p{color:var(--dim);font-size:13px;margin-bottom:22px}
+
+  /* layout */
+  header{position:sticky;top:0;z-index:5;background:rgba(6,14,36,.96);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+  .bar{max-width:1180px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .brand{font-family:'Cormorant Garamond',Georgia,serif;font-size:21px;color:var(--accent-light);margin-right:auto}
+  .brand small{display:block;font-family:'Jost';font-size:10.5px;letter-spacing:.12em;color:var(--mute);text-transform:uppercase}
+  nav{display:flex;gap:4px}
+  nav button{background:none;border:1px solid transparent;padding:7px 14px;border-radius:999px;color:var(--dim);cursor:pointer}
+  nav button.active{border-color:var(--accent);color:var(--accent-light)}
+  main{max-width:1180px;margin:0 auto;padding:22px 20px 80px}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:22px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 16px}
+  .stat .k{font-size:11.5px;color:var(--mute);letter-spacing:.04em}
+  .stat .v{font-family:'Cormorant Garamond',Georgia,serif;font-size:25px;color:var(--accent-light);margin-top:2px}
+
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{background:var(--card);border:1px solid var(--line);color:var(--dim);border-radius:999px;padding:6px 12px;cursor:pointer;font-size:13px}
+  .chip.active{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:500}
+  .chip b{font-weight:600;margin-left:4px}
+  .spacer{flex:1}
+
+  input[type=text],input[type=password],input[type=number],input[type=search],select,textarea{
+    background:var(--card2);border:1px solid var(--line2);border-radius:4px;padding:8px 10px;outline:none;width:100%}
+  input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+  textarea{resize:vertical;min-height:70px}
+  label{display:block;font-size:12px;color:var(--dim);margin-bottom:5px}
+  .btn{background:var(--card2);border:1px solid var(--line2);border-radius:4px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+  .btn.primary:hover{background:var(--accent-light)}
+  .btn.danger{color:var(--bad)}
+  .btn.sm{padding:5px 10px;font-size:12.5px}
+  .btn:disabled{opacity:.5;cursor:default}
+
+  /* orders */
+  .orders{display:grid;gap:10px}
+  .order{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 16px;display:grid;grid-template-columns:1.1fr 1.3fr 1fr;gap:16px}
+  .order .no{font-family:'Cormorant Garamond',Georgia,serif;font-size:19px;color:var(--accent-light)}
+  .order .when{font-size:12px;color:var(--mute)}
+  .badge{display:inline-block;font-size:11.5px;padding:2px 9px;border-radius:999px;border:1px solid;margin-top:6px}
+  .b-menunggu_bayar{color:var(--warn)} .b-dibayar{color:var(--info)} .b-dikirim{color:var(--accent-light)} .b-selesai{color:var(--ok)} .b-batal{color:var(--bad)}
+  .cust{font-size:13px;color:var(--dim)} .cust strong{color:var(--ivory);font-weight:500}
+  .items{font-size:13px}
+  .items div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding:3px 0}
+  .items .sup{color:var(--mute);font-size:11.5px;margin-left:6px}
+  .total{display:flex;justify-content:space-between;margin-top:6px;font-weight:600;color:var(--accent-light)}
+  .actions{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+  .resi-row{display:flex;gap:6px}
+  .meta{font-size:12px;color:var(--mute)}
+  .anote{font-size:12px}
+  @media (max-width:860px){.order{grid-template-columns:1fr}}
+
+  /* products */
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:14px}
+  .panel h3{font-size:20px;color:var(--accent-light);margin-bottom:12px}
+  .grid-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;color:var(--mute);font-weight:500;font-size:11.5px;letter-spacing:.04em;padding:8px 6px;border-bottom:1px solid var(--line2);white-space:nowrap}
+  td{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}
+  td input,td select{padding:5px 7px;font-size:13px}
+  td.code{font-weight:600;color:var(--accent-light);white-space:nowrap}
+  tr.inactive td{opacity:.5}
+  tr.dirty td{background:rgba(230,207,203,.09)}
+  .table-wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:6px}
+  td input.w-num{width:110px} td input.w-stock{width:70px}
+  .msg{font-size:13px;margin-top:10px;white-space:pre-line}
+  .msg.ok{color:var(--ok)} .msg.err{color:var(--bad)}
+
+  .banner-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  @media (max-width:700px){.banner-grid{grid-template-columns:1fr}}
+  .banner-slot .ph{aspect-ratio:2/1;border:1px dashed var(--line2);border-radius:6px;overflow:hidden;display:grid;place-items:center;color:var(--mute);font-size:12.5px;text-align:center;padding:10px;background:var(--card2)}
+  .banner-slot .ph img{width:100%;height:100%;object-fit:cover;display:block}
+  .banner-slot .ph.has{padding:0;border-style:solid}
+  .banner-slot .row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .banner-slot .row > *{flex:1}
+  .etalase-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px}
+  .etalase-grid .ph{aspect-ratio:1/1}
+  .pfoto{display:flex;align-items:center;gap:4px}
+  .pfoto label{width:46px;height:46px;margin:0;border:1px dashed var(--line2);border-radius:5px;overflow:hidden;display:grid;place-items:center;cursor:pointer;font-size:11px;color:var(--mute);background:var(--card2);flex-shrink:0}
+  .pfoto label:hover{border-color:var(--accent-light)}
+  .pfoto img{width:46px;height:46px;object-fit:cover;display:block}
+  .pfoto button{background:none;border:none;color:var(--mute);font-size:16px;cursor:pointer;padding:2px 4px}
+  .settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ivory);color:var(--bg);padding:10px 18px;border-radius:4px;font-size:13.5px;z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+  .toast.err{background:var(--bad);color:#fff}
+  .empty{color:var(--mute);text-align:center;padding:40px}
+</style>
+</head>
+<body>
+
+<section id="login" class="hidden">
+  <form class="login-box" id="loginForm">
+    <h1>Toko Panel</h1>
+    <p>Zupazupazuu Pearls · khusus admin</p>
+    <label for="un">Username</label>
+    <input type="text" id="un" autocomplete="username" required value="admin" style="margin-bottom:12px">
+    <label for="pw">Password</label>
+    <input type="password" id="pw" autocomplete="current-password" required>
+    <button class="btn primary" style="width:100%;margin-top:14px">Masuk</button>
+    <div class="msg err" id="loginMsg"></div>
+  </form>
+</section>
+
+<div id="app" class="hidden">
+  <header>
+    <div class="bar">
+      <div class="brand">Zupazupazuu Pearls<small>Toko Panel</small></div>
+      <nav>
+        <button data-tab="orders" class="active">Pesanan</button>
+        <button data-tab="products">Produk</button>
+        <button data-tab="etalase">Etalase</button>
+        <button data-tab="banners">Banner</button>
+        <button data-tab="settings">Pengaturan</button>
+      </nav>
+      <button class="btn sm" id="logoutBtn">Keluar</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="stats" id="stats"></div>
+
+    <!-- PESANAN -->
+    <section data-view="orders">
+      <div class="toolbar">
+        <div class="chips" id="statusChips"></div>
+        <div class="spacer"></div>
+        <input type="search" id="orderSearch" placeholder="Cari no. pesanan, nama, HP, kode, resi…" style="max-width:300px">
+        <button class="btn" id="exportOrders">Export Excel</button>
+      </div>
+      <div class="orders" id="orderList"></div>
+    </section>
+
+    <!-- PRODUK -->
+    <section data-view="products" class="hidden">
+      <div class="panel">
+        <h3>Upload Excel</h3>
+        <form id="importForm" class="grid-form">
+          <div style="grid-column:span 2"><label>File .xlsx</label><input type="file" name="file" accept=".xlsx" required></div>
+          <div><label>Kolom stok</label>
+            <select name="stock_mode">
+              <option value="set">Ganti stok (stok = angka di file)</option>
+              <option value="add">Tambah stok (restock)</option>
+            </select></div>
+          <div><button class="btn primary" style="width:100%">Upload</button></div>
+          <div><a class="btn" style="display:block;text-align:center;text-decoration:none;color:inherit" href="/api/admin/products/template.xlsx">Download template</a></div>
+        </form>
+        <div class="msg" id="importMsg"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Tambah satu produk</h3>
+        <form id="addForm" class="grid-form">
+          <div><label>Kode *</label><input type="text" name="code" required placeholder="P001"></div>
+          <div><label>Koleksi</label><input type="text" name="collection" placeholder="Collection A"></div>
+          <div><label>Harga *</label><input type="number" name="price" required min="0" placeholder="450000"></div>
+          <div><label>Stok</label><input type="number" name="stock" min="0" value="1"></div>
+          <div><label>Material</label><select name="material"><option value="">–</option><option value="copper">Tembaga</option><option value="silver">Silver 925</option></select></div>
+          <div><label>Mutiara</label><select name="pearl"><option value="">–</option><option value="freshwater">Freshwater (air tawar)</option><option value="akoya">Akoya</option><option value="southsea">South Sea</option><option value="tahitian">Tahitian</option></select></div>
+          <div><label>Kategori</label><select name="category"><option value="">–</option><option value="rings">Cincin</option><option value="necklaces">Kalung</option><option value="earrings">Anting</option><option value="bracelets">Gelang</option></select></div>
+          <div><label>Kode supplier</label><input type="text" name="supplier_code" placeholder="SZ925"></div>
+          <div><label>Ukuran</label><select name="needs_size"><option value="false">All size / adjustable</option><option value="true">Pilih ukuran 4–13</option></select></div>
+          <div><button class="btn primary" style="width:100%">Tambah</button></div>
+        </form>
+        <div class="msg" id="addMsg"></div>
+      </div>
+
+      <div class="toolbar">
+        <input type="search" id="productSearch" placeholder="Cari kode / koleksi / kode supplier…" style="max-width:280px">
+        <select id="productFilter" style="max-width:200px">
+          <option value="">Semua produk</option>
+          <option value="instock">Ada stok</option>
+          <option value="soldout">Habis</option>
+          <option value="nophoto">Belum ada foto</option>
+          <option value="inactive">Nonaktif</option>
+        </select>
+        <div class="spacer"></div>
+        <button class="btn primary" id="saveAll" disabled>Simpan perubahan</button>
+        <a class="btn" style="text-decoration:none;color:inherit" href="/api/admin/products/export.xlsx">Export Excel</a>
+      </div>
+      <div class="panel hidden" id="bulkBar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 16px">
+        <strong id="bulkCount" style="margin-right:6px;color:var(--accent-light)">0 dicentang</strong>
+        <select id="bulkMode" style="width:auto"><option value="set">Ganti stok jadi</option><option value="add">Tambah stok</option><option value="subtract">Kurangi stok</option></select>
+        <input type="number" id="bulkValue" min="0" value="0" style="width:90px">
+        <button class="btn sm" id="bulkStockBtn">Terapkan stok</button>
+        <span class="spacer"></span>
+        <button class="btn sm" id="bulkArchiveBtn">Arsipkan</button>
+        <button class="btn sm" id="bulkRestoreBtn">Pulihkan</button>
+        <button class="btn danger sm" id="bulkDeleteBtn">Hapus terpilih</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th><input type="checkbox" id="checkAll" title="Centang semua yang tampil"></th>
+            <th>Kode</th><th>Foto</th><th>Koleksi</th><th>Harga</th><th>Stok</th><th>Material</th><th>Mutiara</th><th>Kategori</th><th>Ukuran</th><th>Kode supplier</th><th>Aktif</th><th></th>
+          </tr></thead>
+          <tbody id="productRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ETALASE -->
+    <section data-view="etalase" class="hidden">
+      <div class="panel">
+        <h3>Foto etalase</h3>
+        <p class="meta" style="margin-bottom:14px">1 foto untuk tiap etalase (koleksi), tampil di atas daftar kodenya di toko. Ukuran ideal <strong>persegi 1:1</strong> (misalnya 1500 × 1500 px). Foto dengan rasio lain otomatis dipotong bagian tengahnya jadi 1:1.
+          Etalase muncul di sini sesuai kolom <strong>Koleksi</strong> di tab Produk. Kalau nama koleksi diganti, fotonya perlu diupload lagi.
+          Foto untuk tiap kode ada di tab <strong>Produk</strong>, kolom Foto.</p>
+        <div class="etalase-grid" id="etalaseGrid"></div>
+      </div>
+    </section>
+
+    <!-- BANNER -->
+    <section data-view="banners" class="hidden">
+      <div class="panel">
+        <h3>Banner toko</h3>
+        <p class="meta" style="margin-bottom:14px">2 foto di bagian atas halaman <strong>Koleksi</strong>, bergantian otomatis. Ukuran ideal <strong>4000 × 2000 px (rasio 2:1, landscape)</strong>.
+          Foto dengan rasio lain otomatis dipotong bagian tengahnya jadi 2:1, foto yang lebih besar otomatis dikecilkan.
+          Kalau kedua slot kosong, halaman Koleksi tampil tanpa banner. Halaman depan tetap memakai video laut.</p>
+        <div class="banner-grid" id="bannerGrid"></div>
+      </div>
+    </section>
+
+    <!-- PENGATURAN -->
+    <section data-view="settings" class="hidden">
+      <form id="settingsForm">
+        <div class="settings">
+          <div class="panel">
+            <h3>Toko</h3>
+            <label>Status toko</label>
+            <select name="store_open"><option value="true">Buka, bisa checkout</option><option value="false">Tutup, checkout ditolak</option></select>
+            <label style="margin-top:12px">Pesan saat tutup</label>
+            <input type="text" name="closed_message">
+            <label style="margin-top:12px">Nama toko (dipakai di pesan WhatsApp)</label>
+            <input type="text" name="store_name">
+          </div>
+          <div class="panel">
+            <h3>Pembayaran & WhatsApp</h3>
+            <label>Nomor WhatsApp admin (tujuan pesanan)</label>
+            <input type="text" name="admin_wa" placeholder="6285954893440">
+            <label style="margin-top:12px">Info rekening (tampil setelah checkout)</label>
+            <textarea name="bank_info"></textarea>
+            <label style="margin-top:12px">Batas waktu bayar (jam) — lewat dari ini pesanan batal otomatis</label>
+            <input type="number" name="payment_hours" min="1">
+          </div>
+          <div class="panel">
+            <h3>Aturan pesanan</h3>
+            <label>Maks. pcs per kode dalam 1 pesanan</label>
+            <input type="number" name="max_qty_per_code" min="1">
+            <label style="margin-top:12px">Kurs USD: 1 USD = Rp … (untuk harga perkiraan dalam dolar di toko)</label>
+            <input type="number" name="usd_rate" min="1000" step="1" placeholder="18400">
+            <label style="margin-top:12px">Awalan nomor pesanan</label>
+            <input type="text" name="order_prefix" maxlength="6">
+            <label style="margin-top:12px">Catatan toko</label>
+            <textarea name="notes"></textarea>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Pesan resi ke customer</h3>
+          <p class="meta" id="waModeInfo" style="margin-bottom:10px"></p>
+          <label>Isi pesan WhatsApp saat admin klik Kirim</label>
+          <textarea name="ship_message" style="min-height:170px"></textarea>
+          <p class="meta" style="margin-top:6px">Bisa pakai: {nama} {no_pesanan} {items} {kurir} {resi} {total} {toko}. Tebal pakai *teks*.</p>
+        </div>
+        <button class="btn primary">Simpan pengaturan</button>
+      </form>
+    </section>
+  </main>
+</div>
+
+<script>
+(function(){
+  var waAuto = false;
+  var STATUS = {
+    menunggu_bayar: 'Menunggu bayar', dibayar: 'Dibayar', dikirim: 'Dikirim', selesai: 'Selesai', batal: 'Batal'
+  };
+  var MAT = { copper:'Tembaga', silver:'Silver 925' };
+  var PEARL = { freshwater:'Freshwater', akoya:'Akoya', southsea:'South Sea', tahitian:'Tahitian' };
+  var CAT = { rings:'Cincin', necklaces:'Kalung', earrings:'Anting', bracelets:'Gelang' };
+
+  function $(s, r){ return (r||document).querySelector(s); }
+  function $$(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
+  function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function rp(n){ return 'Rp ' + Number(n||0).toLocaleString('id-ID'); }
+  function dt(v){ return v ? new Date(v).toLocaleString('id-ID', { timeZone:'Asia/Jakarta', day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : ''; }
+  function toast(msg, err){
+    var t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg;
+    document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 2600);
+  }
+
+  async function api(path, opts){
+    opts = opts || {};
+    var init = { method: opts.method || 'GET', credentials: 'same-origin', headers: {} };
+    if (opts.body instanceof FormData) init.body = opts.body;
+    else if (opts.body !== undefined) { init.body = JSON.stringify(opts.body); init.headers['Content-Type'] = 'application/json'; }
+    var res = await fetch('/api/admin' + path, init);
+    var data = await res.json().catch(function(){ return {}; });
+    if (res.status === 401 && path !== '/login') { showLogin(); throw new Error(data.error || 'Silakan login'); }
+    if (!res.ok) throw new Error(data.error || ('Error ' + res.status));
+    return data;
+  }
+
+  /* ---------- login ---------- */
+  function showLogin(){ $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); $('#pw').focus(); }
+  function showApp(){ $('#login').classList.add('hidden'); $('#app').classList.remove('hidden'); loadStats(); loadOrders(); }
+  $('#loginForm').addEventListener('submit', async function(e){
+    e.preventDefault(); $('#loginMsg').textContent = '';
+    try {
+      await api('/login', { method:'POST', body:{ username: $('#un').value, password: $('#pw').value } }); $('#pw').value='';
+      var me = await api('/me'); waAuto = !!me.wa_auto; showApp();
+    }
+    catch(err){ $('#loginMsg').textContent = err.message; }
+  });
+  $('#logoutBtn').addEventListener('click', async function(){ await api('/logout', { method:'POST' }).catch(function(){}); showLogin(); });
+
+  /* ---------- tabs ---------- */
+  $$('nav button').forEach(function(b){
+    b.addEventListener('click', function(){
+      $$('nav button').forEach(function(x){ x.classList.toggle('active', x === b); });
+      $$('[data-view]').forEach(function(v){ v.classList.toggle('hidden', v.dataset.view !== b.dataset.tab); });
+      if (b.dataset.tab === 'orders') loadOrders();
+      if (b.dataset.tab === 'products') loadProducts();
+      if (b.dataset.tab === 'settings') loadSettings();
+      if (b.dataset.tab === 'banners') loadBanners();
+      if (b.dataset.tab === 'etalase') loadEtalase();
+    });
+  });
+
+  /* ---------- stats ---------- */
+  var counts = {};
+  async function loadStats(){
+    try {
+      var s = await api('/stats');
+      counts = s.orders;
+      $('#stats').innerHTML = [
+        ['Perlu dicek pembayarannya', s.orders.menunggu_bayar],
+        ['Perlu dikirim', s.orders.dibayar],
+        ['Omzet hari ini', rp(s.revenue.today)],
+        ['Omzet bulan ini', rp(s.revenue.month)],
+        ['Stok (pcs) · kode habis', s.stock.units + ' · ' + s.stock.sold_out],
+      ].map(function(x){ return '<div class="stat"><div class="k">' + esc(x[0]) + '</div><div class="v">' + esc(x[1]) + '</div></div>'; }).join('');
+      renderChips();
+    } catch(e){}
+  }
+
+  /* ---------- orders ---------- */
+  var orderStatus = 'menunggu_bayar', orderQ = '', searchTimer;
+  function renderChips(){
+    var list = [['', 'Semua']].concat(Object.keys(STATUS).map(function(k){ return [k, STATUS[k]]; }));
+    $('#statusChips').innerHTML = list.map(function(x){
+      var n = x[0] && counts[x[0]] !== undefined ? '<b>' + counts[x[0]] + '</b>' : '';
+      return '<button class="chip' + (x[0] === orderStatus ? ' active' : '') + '" data-s="' + x[0] + '">' + esc(x[1]) + n + '</button>';
+    }).join('');
+    $$('#statusChips .chip').forEach(function(c){ c.addEventListener('click', function(){ orderStatus = c.dataset.s; renderChips(); loadOrders(); }); });
+  }
+  $('#orderSearch').addEventListener('input', function(e){
+    clearTimeout(searchTimer); searchTimer = setTimeout(function(){ orderQ = e.target.value.trim(); loadOrders(); }, 300);
+  });
+  $('#exportOrders').addEventListener('click', function(){
+    location.href = '/api/admin/orders/export.xlsx' + (orderStatus ? '?status=' + orderStatus : '');
+  });
+
+  async function loadOrders(){
+    var qs = new URLSearchParams(); if (orderStatus) qs.set('status', orderStatus); if (orderQ) qs.set('q', orderQ);
+    var list = $('#orderList');
+    try {
+      var rows = await api('/orders?' + qs.toString());
+      if (!rows.length){ list.innerHTML = '<div class="empty">Tidak ada pesanan.</div>'; return; }
+      list.innerHTML = rows.map(orderCard).join('');
+    } catch(e){ list.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
+  }
+
+  function orderCard(o){
+    var addr = [o.address, o.district, o.city, o.province].filter(Boolean).join(', ') + (o.postal_code ? ' ' + o.postal_code : '');
+    var items = o.items.map(function(i){
+      return '<div><span>' + esc(i.code) + (i.size ? ' · uk ' + esc(i.size) : '') + ' ×' + i.qty +
+        (i.supplier_code ? '<span class="sup">' + esc(i.supplier_code) + '</span>' : '') + '</span><span>' + rp(i.price * i.qty) + '</span></div>';
+    }).join('');
+    var act = '';
+    if (o.status === 'menunggu_bayar') act += '<button class="btn primary sm" data-act="pay" data-id="' + o.id + '">Konfirmasi sudah bayar</button>';
+    if (o.status === 'dibayar' || o.status === 'dikirim') {
+      act += '<div class="resi-row"><input type="text" placeholder="No. resi JNT" value="' + esc(o.resi || '') + '" data-resi="' + o.id + '">' +
+             '<button class="btn ' + (o.status === 'dibayar' ? 'primary ' : '') + 'sm" data-act="ship" data-id="' + o.id + '">' + (o.status === 'dibayar' ? 'Kirim' : 'Ubah') + '</button></div>';
+    }
+    if (o.resi && (o.status === 'dikirim' || o.status === 'selesai')) {
+      var waLine = o.resi_notified_at ? '<span style="color:var(--ok)">✓ Resi terkirim ke WA customer ' + dt(o.resi_notified_at) + '</span>'
+        : (o.resi_notify_error ? '<span style="color:var(--bad)">WA otomatis gagal: ' + esc(o.resi_notify_error) + '</span>' : '');
+      if (waLine) act += '<div class="meta">' + waLine + '</div>';
+      if (waAuto) act += '<button class="btn sm" data-act="notify" data-id="' + o.id + '">Kirim ulang resi (otomatis)</button>';
+      if (o.resi_wa_url) act += '<a class="btn sm" style="text-align:center;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="' + esc(o.resi_wa_url) + '">Kirim resi manual via WhatsApp</a>';
+    }
+    if (o.status === 'dikirim') act += '<button class="btn sm" data-act="complete" data-id="' + o.id + '">Tandai selesai</button>';
+    if (o.status === 'dibayar' || o.status === 'dikirim' || o.status === 'selesai')
+      act += '<a class="btn sm" style="text-align:center;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="/api/admin/orders/' + o.id + '/resi.html">Cetak resi / packing slip</a>';
+    if (o.resi && o.email && o.status !== 'batal') act += '<button class="btn sm" data-act="email" data-id="' + o.id + '">Kirim resi via email</button>';
+    if (o.status === 'dibayar') act += '<button class="btn sm" data-act="unpay" data-id="' + o.id + '">Batalkan centang bayar</button>';
+    if (o.status === 'menunggu_bayar') act += '<button class="btn danger sm" data-act="cancel" data-id="' + o.id + '">Batalkan pesanan</button>';
+    if (o.status === 'dibayar') act += '<button class="btn danger sm" data-act="cancel" data-id="' + o.id + '">Batalkan & kembalikan stok</button>';
+    var meta = [];
+    if (o.status === 'menunggu_bayar' && o.expires_at) meta.push('Batas bayar ' + dt(o.expires_at));
+    if (o.paid_at) meta.push('Dibayar ' + dt(o.paid_at));
+    if (o.shipped_at) meta.push('Dikirim ' + dt(o.shipped_at) + (o.resi ? ' · ' + esc(o.courier) + ' ' + esc(o.resi) : ''));
+    if (o.cancelled_at) meta.push('Batal ' + dt(o.cancelled_at) + (o.cancel_reason ? ' · ' + esc(o.cancel_reason) : ''));
+    return '<div class="order">' +
+      '<div><div class="no">' + esc(o.order_no) + '</div><div class="when">' + dt(o.created_at) + '</div>' +
+        '<span class="badge b-' + o.status + '">' + STATUS[o.status] + '</span>' +
+        '<div class="cust" style="margin-top:10px"><strong>' + esc(o.name) + '</strong><br>' +
+        '<a href="https://wa.me/' + esc(o.phone) + '" target="_blank" rel="noopener">+' + esc(o.phone) + '</a>' + (o.email ? '<br>' + esc(o.email) : '') +
+        '<br>' + esc(addr) + (o.note ? '<br><em>Catatan: ' + esc(o.note) + '</em>' : '') + '</div></div>' +
+      '<div><div class="items">' + items + '</div><div class="total"><span>Total</span><span>' + rp(o.total) + '</span></div>' +
+        '<div class="meta" style="margin-top:8px">' + meta.join('<br>') + '</div></div>' +
+      '<div class="actions">' + act +
+        '<input type="text" class="anote" placeholder="Catatan admin (otomatis tersimpan)" value="' + esc(o.admin_note || '') + '" data-note="' + o.id + '"></div>' +
+    '</div>';
+  }
+
+  $('#orderList').addEventListener('click', async function(e){
+    var b = e.target.closest('[data-act]'); if (!b) return;
+    var id = b.dataset.id, act = b.dataset.act, body;
+    if (act === 'ship'){
+      var resi = $('[data-resi="' + id + '"]').value.trim();
+      if (!resi) return toast('Isi nomor resi dulu', true);
+      body = { resi: resi };
+    }
+    if (act === 'cancel'){
+      var reason = prompt('Alasan batal (opsional):', '');
+      if (reason === null) return;
+      body = { reason: reason };
+    }
+    // tanpa WA otomatis: siapkan tab WhatsApp sekarang supaya tidak diblokir browser
+    var waWin = ((act === 'ship' && !waAuto) || act === 'pay') ? window.open('', '_blank') : null;
+    if (act === 'unpay' && !confirm('Kembalikan status ke "Menunggu bayar"? Stok yang tadi dipotong akan dikembalikan.')) { if (waWin) waWin.close(); return; }
+    b.disabled = true;
+    try {
+      var r = await api('/orders/' + id + '/' + act, { method:'POST', body: body || {} });
+      if (act === 'ship' || act === 'notify') {
+        var n = r.notify || {};
+        if (n.sent) toast('Resi tersimpan & terkirim otomatis ke WhatsApp customer');
+        else if (waWin && n.wa_url) { waWin.location.href = n.wa_url; toast('Resi tersimpan. Tekan kirim di WhatsApp.'); }
+        else if (n.error) toast('Resi tersimpan, tapi WA otomatis gagal: ' + n.error + '. Pakai tombol "Kirim resi manual".', true);
+        else toast('Resi tersimpan');
+      } else if (act === 'pay') {
+        if (waWin) waWin.location.href = '/api/admin/orders/' + id + '/resi.html';
+        toast('Pembayaran dikonfirmasi. Resi siap dicetak.');
+      } else {
+        toast({ complete:'Pesanan selesai', cancel:'Pesanan dibatalkan', unpay:'Centang bayar dibatalkan, stok dikembalikan', email:'Resi terkirim ke email customer' }[act]);
+      }
+      loadStats(); loadOrders();
+    } catch(err){ if (waWin) waWin.close(); toast(err.message, true); b.disabled = false; }
+  });
+  $('#orderList').addEventListener('change', async function(e){
+    var id = e.target.dataset.note; if (!id) return;
+    try { await api('/orders/' + id, { method:'PATCH', body:{ admin_note: e.target.value } }); toast('Catatan tersimpan'); }
+    catch(err){ toast(err.message, true); }
+  });
+
+  /* ---------- products ---------- */
+  var products = [], dirty = {}, selected = {};
+  function selectedIds(){ return Object.keys(selected).filter(function(k){ return selected[k]; }).map(Number); }
+  function updateBulkBar(){
+    var n = selectedIds().length;
+    $('#bulkBar').classList.toggle('hidden', n === 0);
+    $('#bulkCount').textContent = n + ' dicentang';
+  }
+  async function bulk(path, body, okMsg){
+    try { var r = await api('/products/' + path, { method:'POST', body: body }); toast(okMsg(r)); selected = {}; updateBulkBar(); loadProducts(); loadStats(); }
+    catch(err){ toast(err.message, true); }
+  }
+  $('#bulkStockBtn').addEventListener('click', function(){
+    bulk('bulk-stock', { ids: selectedIds(), mode: $('#bulkMode').value, value: $('#bulkValue').value }, function(r){ return 'Stok ' + r.updated + ' produk diperbarui'; });
+  });
+  $('#bulkArchiveBtn').addEventListener('click', function(){
+    bulk('bulk-archive', { ids: selectedIds(), archived: true }, function(r){ return r.updated + ' produk diarsipkan (disembunyikan dari toko)'; });
+  });
+  $('#bulkRestoreBtn').addEventListener('click', function(){
+    bulk('bulk-archive', { ids: selectedIds(), archived: false }, function(r){ return r.updated + ' produk dipulihkan'; });
+  });
+  $('#bulkDeleteBtn').addEventListener('click', function(){
+    var n = selectedIds().length;
+    if (!confirm('Hapus ' + n + ' produk? Riwayat pesanan tetap aman. Kalau cuma mau disembunyikan, pakai Arsipkan.')) return;
+    bulk('bulk-delete', { ids: selectedIds() }, function(r){ return r.deleted + ' produk dihapus'; });
+  });
+  $('#checkAll').addEventListener('change', function(){
+    var on = this.checked;
+    $$('#productRows [data-check]').forEach(function(c){ c.checked = on; selected[c.dataset.check] = on; });
+    updateBulkBar();
+  });
+  function opt(map, val, allowEmpty){
+    return (allowEmpty ? '<option value="">–</option>' : '') + Object.keys(map).map(function(k){
+      return '<option value="' + k + '"' + (k === val ? ' selected' : '') + '>' + esc(map[k]) + '</option>';
+    }).join('');
+  }
+  async function loadProducts(){
+    try { products = await api('/products'); dirty = {}; $('#checkAll').checked = false; renderProducts(); updateBulkBar(); }
+    catch(e){ $('#productRows').innerHTML = '<tr><td colspan="13" class="empty">' + esc(e.message) + '</td></tr>'; }
+  }
+  function renderProducts(){
+    var q = $('#productSearch').value.trim().toLowerCase();
+    var f = $('#productFilter').value;
+    var rows = products.filter(function(p){
+      if (q && (p.code + ' ' + (p.supplier_code||'') + ' ' + (p.collection||'')).toLowerCase().indexOf(q) === -1) return false;
+      var incomplete = !p.material || !p.pearl || !p.category;
+      if (f === 'instock') return p.stock > 0 && p.active;
+      if (f === 'soldout') return p.stock === 0;
+      if (f === 'nophoto') return !p.photo;
+      if (f === 'incomplete') return incomplete;
+      if (f === 'inactive') return !p.active;
+      return true;
+    });
+    if (!rows.length){ $('#productRows').innerHTML = '<tr><td colspan="13" class="empty">Belum ada produk.</td></tr>'; return; }
+    $('#productRows').innerHTML = rows.map(function(p){
+      var incomplete = !p.material || !p.pearl || !p.category;
+      return '<tr data-id="' + p.id + '" class="' + (p.active ? '' : 'inactive') + (dirty[p.id] ? ' dirty' : '') + '">' +
+        '<td><input type="checkbox" data-check="' + p.id + '"' + (selected[p.id] ? ' checked' : '') + '></td>' +
+        '<td class="code">' + esc(p.code) + '</td>' +
+        '<td><div class="pfoto"><label title="' + (p.photo ? 'Ganti foto' : 'Tambah foto') + '">' + (p.photo ? '<img src="/photos/' + esc(p.photo) + '" alt="Foto ' + esc(p.code) + '" loading="lazy">' : '+ Foto') +
+          '<input type="file" accept="image/*" data-photo="' + p.id + '" hidden></label>' +
+          (p.photo ? '<button data-photo-del="' + p.id + '" title="Hapus foto" aria-label="Hapus foto ' + esc(p.code) + '">×</button>' : '') + '</div></td>' +
+        '<td><input type="text" data-f="collection" value="' + esc(p.collection || '') + '" placeholder="–" style="width:130px"></td>' +
+        '<td><input class="w-num" type="number" min="0" data-f="price" value="' + p.price + '"></td>' +
+        '<td><input class="w-stock" type="number" min="0" data-f="stock" value="' + p.stock + '"></td>' +
+        '<td><select data-f="material">' + opt(MAT, p.material, true) + '</select></td>' +
+        '<td><select data-f="pearl">' + opt(PEARL, p.pearl, true) + '</select></td>' +
+        '<td><select data-f="category">' + opt(CAT, p.category, true) + '</select></td>' +
+        '<td><select data-f="needs_size"><option value="false"' + (p.needs_size ? '' : ' selected') + '>All size</option><option value="true"' + (p.needs_size ? ' selected' : '') + '>4–13</option></select></td>' +
+        '<td><input type="text" data-f="supplier_code" value="' + esc(p.supplier_code || '') + '" style="width:110px"></td>' +
+        '<td><input type="checkbox" data-f="active"' + (p.active ? ' checked' : '') + '></td>' +
+        '<td><button class="btn danger sm" data-del="' + p.id + '">Hapus</button></td>' +
+      '</tr>';
+    }).join('');
+  }
+  $('#productSearch').addEventListener('input', renderProducts);
+  $('#productFilter').addEventListener('change', renderProducts);
+  $('#productRows').addEventListener('change', function(e){
+    var el = e.target;
+    if (el.dataset.photo){ uploadProductPhoto(el); return; }
+    if (el.dataset.check){ selected[el.dataset.check] = el.checked; updateBulkBar(); return; }
+    var f = el.dataset.f; if (!f) return;
+    var id = el.closest('tr').dataset.id;
+    var val = el.type === 'checkbox' ? el.checked : el.value;
+    if (f === 'needs_size') val = val === 'true';
+    dirty[id] = dirty[id] || {}; dirty[id][f] = val;
+    var p = products.find(function(x){ return String(x.id) === id; }); if (p) p[f] = (f === 'price' || f === 'stock') ? Number(val) : val;
+    el.closest('tr').classList.add('dirty');
+    $('#saveAll').disabled = false;
+  });
+  $('#saveAll').addEventListener('click', async function(){
+    var ids = Object.keys(dirty), fails = 0;
+    this.disabled = true;
+    for (var i = 0; i < ids.length; i++){
+      try { await api('/products/' + ids[i], { method:'PATCH', body: dirty[ids[i]] }); }
+      catch(err){ fails++; toast(err.message, true); }
+    }
+    if (!fails) toast(ids.length + ' produk tersimpan');
+    loadProducts(); loadStats();
+  });
+  // potong tengah jadi persegi 1:1, sisi maks `max` px
+  function squarePhoto(file, max){
+    return new Promise(function(resolve, reject){
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function(){
+        var s = Math.min(img.naturalWidth, img.naturalHeight);
+        var sx = Math.round((img.naturalWidth - s) / 2), sy = Math.round((img.naturalHeight - s) / 2);
+        var c = document.createElement('canvas'); c.width = c.height = Math.min(max, s);
+        var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, sx, sy, s, s, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function(b){ b ? resolve(b) : reject(new Error('Gagal memproses foto.')); }, 'image/jpeg', 0.82);
+      };
+      img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error('File bukan foto yang bisa dibaca (pakai JPG/PNG).')); };
+      img.src = url;
+    });
+  }
+  function findProduct(id){ return products.find(function(x){ return String(x.id) === String(id); }); }
+  async function uploadProductPhoto(input){
+    var p = findProduct(input.dataset.photo); if (!p || !input.files[0]) return;
+    try {
+      toast('Mengupload foto ' + p.code + '…');
+      var fd = new FormData(); fd.append('file', await squarePhoto(input.files[0], 1200), 'foto.jpg');
+      p.photo = (await api('/products/' + p.id + '/photo', { method:'POST', body: fd })).photo;
+      toast('Foto ' + p.code + ' tersimpan'); renderProducts(); // tanpa muat ulang, supaya perubahan lain yang belum disimpan tidak hilang
+    } catch(err){ toast(err.message, true); input.value = ''; }
+  }
+  $('#productRows').addEventListener('click', async function(e){
+    var p = findProduct(e.target.dataset.photoDel); if (!p) return;
+    if (!confirm('Hapus foto ' + p.code + '?')) return;
+    try { await api('/products/' + p.id + '/photo', { method:'DELETE' }); p.photo = null; toast('Foto ' + p.code + ' dihapus'); renderProducts(); }
+    catch(err){ toast(err.message, true); }
+  });
+
+  /* ---------- etalase ---------- */
+  async function loadEtalase(){
+    try {
+      var list = await api('/collections');
+      $('#etalaseGrid').innerHTML = list.length ? list.map(function(c){
+        return '<div class="banner-slot">' +
+          '<div class="label">' + esc(c.name) + ' · ' + c.n + ' kode</div>' +
+          '<div class="ph' + (c.photo ? ' has' : '') + '">' + (c.photo ? '<img src="/photos/' + esc(c.photo) + '" alt="Foto ' + esc(c.name) + '">' : 'Belum ada foto') + '</div>' +
+          '<div class="row"><label class="btn sm primary" style="text-align:center;margin:0;color:var(--bg)">' + (c.photo ? 'Ganti foto' : 'Tambah foto') + '<input type="file" accept="image/*" data-etalase="' + esc(c.name) + '" hidden></label>' +
+          (c.photo ? '<button class="btn sm" data-etalase-del="' + esc(c.name) + '">Hapus foto</button>' : '') + '</div></div>';
+      }).join('') : '<div class="empty">Belum ada etalase. Isi kolom Koleksi di tab Produk dulu.</div>';
+    } catch(e){ toast(e.message, true); }
+  }
+  $('#etalaseGrid').addEventListener('change', async function(e){
+    var name = e.target.dataset.etalase; if (!name || !e.target.files[0]) return;
+    try {
+      toast('Mengupload foto ' + name + '…');
+      var fd = new FormData(); fd.append('name', name); fd.append('file', await squarePhoto(e.target.files[0], 1500), 'foto.jpg');
+      await api('/collections/photo', { method:'POST', body: fd });
+      toast('Foto ' + name + ' tersimpan'); loadEtalase();
+    } catch(err){ toast(err.message, true); e.target.value = ''; }
+  });
+  $('#etalaseGrid').addEventListener('click', async function(e){
+    var name = e.target.dataset.etalaseDel; if (!name) return;
+    if (!confirm('Hapus foto ' + name + '?')) return;
+    try { await api('/collections/photo-delete', { method:'POST', body:{ name: name } }); toast('Foto ' + name + ' dihapus'); loadEtalase(); }
+    catch(err){ toast(err.message, true); }
+  });
+  $('#productRows').addEventListener('click', async function(e){
+    var id = e.target.dataset.del; if (!id) return;
+    var p = products.find(function(x){ return String(x.id) === id; });
+    if (!confirm('Hapus ' + (p ? p.code : 'produk') + '? Riwayat pesanan tetap aman. Kalau cuma mau disembunyikan, hilangkan centang Aktif saja.')) return;
+    try { await api('/products/' + id, { method:'DELETE' }); toast('Produk dihapus'); loadProducts(); loadStats(); }
+    catch(err){ toast(err.message, true); }
+  });
+
+  $('#addForm').addEventListener('submit', async function(e){
+    e.preventDefault();
+    var fd = new FormData(this), body = {};
+    fd.forEach(function(v, k){ body[k] = v; });
+    body.needs_size = body.needs_size === 'true';
+    var msg = $('#addMsg'); msg.className = 'msg'; msg.textContent = '';
+    try {
+      var p = await api('/products', { method:'POST', body: body });
+      msg.className = 'msg ok'; msg.textContent = p.code + ' ditambahkan.';
+      this.reset(); loadProducts(); loadStats();
+    } catch(err){ msg.className = 'msg err'; msg.textContent = err.message; }
+  });
+
+  $('#importForm').addEventListener('submit', async function(e){
+    e.preventDefault();
+    var msg = $('#importMsg'); msg.className = 'msg'; msg.textContent = 'Mengupload…';
+    try {
+      var r = await api('/products/import', { method:'POST', body: new FormData(this) });
+      var txt = r.added + ' produk baru, ' + r.updated + ' diperbarui (' + (r.stock_mode === 'add' ? 'stok ditambah' : 'stok diganti') + ').';
+      if (r.errors.length) txt += '\n\n' + r.errors.length + ' baris dilewati:\n' + r.errors.map(function(x){ return 'Baris ' + x.row + ' (' + x.code + '): ' + x.error; }).join('\n');
+      msg.className = 'msg ' + (r.errors.length ? 'err' : 'ok'); msg.textContent = txt;
+      this.reset(); loadProducts(); loadStats();
+    } catch(err){ msg.className = 'msg err'; msg.textContent = err.message; }
+  });
+
+  /* ---------- banner ---------- */
+  async function loadBanners(){
+    try {
+      var list = await api('/banners');
+      $('#bannerGrid').innerHTML = list.map(function(bn){
+        return '<div class="banner-slot">' +
+          '<div class="label">Banner ' + bn.slot + '</div>' +
+          '<div class="ph' + (bn.url ? ' has' : '') + '">' + (bn.url ? '<img src="' + esc(bn.url) + '" alt="Banner ' + bn.slot + '">' : 'Kosong') + '</div>' +
+          '<div class="row">' +
+            '<label class="btn sm primary" style="text-align:center;margin:0;color:var(--bg)">Ganti foto<input type="file" accept="image/*" data-banner="' + bn.slot + '" hidden></label>' +
+            (bn.url ? '<button class="btn sm" data-reset="' + bn.slot + '">Hapus foto</button>' : '') +
+          '</div>' +
+          '<div class="meta" style="margin-top:6px">' + (bn.updated_at ? 'Diganti ' + dt(bn.updated_at) : '') + '</div>' +
+        '</div>';
+      }).join('');
+    } catch(e){ toast(e.message, true); }
+  }
+  // potong tengah ke rasio 2:1 lalu kecilkan ke maks 4000 x 2000 px, JPG kualitas 80%
+  function shrink(file){
+    return new Promise(function(resolve, reject){
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function(){
+        var iw = img.naturalWidth, ih = img.naturalHeight;
+        var sw = iw, sh = Math.round(iw / 2);              // area potong 2:1
+        if (sh > ih) { sh = ih; sw = ih * 2; }
+        var sx = Math.round((iw - sw) / 2), sy = Math.round((ih - sh) / 2);
+        var w = Math.min(4000, sw), h = Math.round(w / 2);
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        var ctx = c.getContext('2d'); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        c.toBlob(function(b){ b ? resolve(b) : reject(new Error('Gagal memproses foto.')); }, 'image/jpeg', 0.8);
+      };
+      img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error('File bukan foto yang bisa dibaca (pakai JPG/PNG).')); };
+      img.src = url;
+    });
+  }
+  $('#bannerGrid').addEventListener('change', async function(e){
+    var input = e.target; var slot = input.dataset.banner; if (!slot || !input.files[0]) return;
+    try {
+      toast('Mengupload banner ' + slot + '…');
+      var blob = await shrink(input.files[0]);
+      var fd = new FormData(); fd.append('file', blob, 'banner-' + slot + '.jpg');
+      await api('/banners/' + slot, { method:'POST', body: fd });
+      toast('Banner ' + slot + ' diganti. Toko langsung memakai foto baru.');
+      loadBanners();
+    } catch(err){ toast(err.message, true); }
+    input.value = '';
+  });
+  $('#bannerGrid').addEventListener('click', async function(e){
+    var slot = e.target.dataset.reset; if (!slot) return;
+    if (!confirm('Hapus foto banner ' + slot + '?')) return;
+    try { await api('/banners/' + slot, { method:'DELETE' }); toast('Foto banner ' + slot + ' dihapus'); loadBanners(); }
+    catch(err){ toast(err.message, true); }
+  });
+
+  /* ---------- settings ---------- */
+  async function loadSettings(){
+    try {
+      var s = await api('/settings');
+      $$('#settingsForm [name]').forEach(function(el){ if (s[el.name] !== undefined) el.value = s[el.name]; });
+      $('#waModeInfo').innerHTML = waAuto
+        ? '<span style="color:var(--ok)">● WA otomatis aktif (Fonnte).</span> Pesan langsung terkirim ke customer begitu resi disimpan.'
+        : '<span style="color:var(--warn)">● WA otomatis belum aktif.</span> Saat klik Kirim, WhatsApp terbuka dengan pesan siap kirim ke customer. Isi FONNTE_TOKEN di Railway untuk kirim otomatis.';
+    } catch(e){ toast(e.message, true); }
+  }
+  $('#settingsForm').addEventListener('submit', async function(e){
+    e.preventDefault();
+    var body = {}; new FormData(this).forEach(function(v, k){ body[k] = v; });
+    try { await api('/settings', { method:'PUT', body: body }); toast('Pengaturan tersimpan'); loadSettings(); }
+    catch(err){ toast(err.message, true); }
+  });
+
+  /* ---------- init ---------- */
+  fetch('/api/admin/me', { credentials:'same-origin' })
+    .then(function(r){ return r.ok ? r.json().then(function(d){ waAuto = !!d.wa_auto; showApp(); }) : showLogin(); })
+    .catch(showLogin);
+})();
+</script>
+</body>
+</html>
