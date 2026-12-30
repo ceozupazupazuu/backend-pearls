@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const { query, withTx, getSettings, DEFAULT_SETTINGS, dbPath, dataDir } = require('./db');
 const pool = { query }; // nama lama, isinya SQLite
 const auth = require('./auth');
+const { poEtaLines } = require('./poEta');
 const { todayWib, parseCloseDate, isPast } = require('./poClose');
 const { normalizeStockType, guessStockType } = require('./stockType');
 
@@ -152,6 +153,7 @@ function waMessage(settings, order) {
     `No. Pesanan: *${order.order_no}*`,
     ...order.items.map(i => `- ${i.product_code}${i.size ? ' (ukuran ' + i.size + ')' : ''} x${i.qty} = ${rupiah(i.price * i.qty)}${i.stock_type === 'po30' ? ' [PO 30 hari]' : ''}`),
     `Total: *${rupiah(order.total)}* (belum termasuk ongkir JNT, dibayar penerima)`,
+    ...(order.items.some(i => i.stock_type === 'po30') ? ['', ...poEtaLines(order.created_at)] : []),
     '',
     `Nama: ${order.name}`,
     `No. HP: ${order.phone}`,
