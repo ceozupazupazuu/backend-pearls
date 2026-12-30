@@ -49,7 +49,8 @@
   .chip b{font-weight:600;margin-left:4px}
   .spacer{flex:1}
 
-  input[type=text],input[type=password],input[type=number],input[type=search],select,textarea{
+  input[type=date]{color-scheme:dark}
+  input[type=date],input[type=text],input[type=password],input[type=number],input[type=search],select,textarea{
     background:var(--card2);border:1px solid var(--line2);border-radius:4px;padding:8px 10px;outline:none;width:100%}
   input:focus,select:focus,textarea:focus{border-color:var(--accent)}
   textarea{resize:vertical;min-height:70px}
@@ -189,6 +190,8 @@
           <div><label>Kategori</label><select name="category"><option value="">–</option><option value="rings">Cincin</option><option value="necklaces">Kalung</option><option value="earrings">Anting</option><option value="bracelets">Gelang</option></select></div>
           <div><label>Kode supplier</label><input type="text" name="supplier_code" placeholder="SZ925"></div>
           <div><label>Ukuran</label><select name="needs_size"><option value="false">All size / adjustable</option><option value="true">Pilih ukuran 4–13</option></select></div>
+          <div><label>Ketersediaan</label><select name="stock_type"><option value="ready">Ready stock</option><option value="po30">PO 30D</option></select></div>
+          <div><label>Tutup PO (khusus PO)</label><input type="date" name="po_close_date"></div>
           <div><button class="btn primary" style="width:100%">Tambah</button></div>
         </form>
         <div class="msg" id="addMsg"></div>
@@ -202,6 +205,9 @@
           <option value="soldout">Habis</option>
           <option value="nophoto">Belum ada foto</option>
           <option value="inactive">Nonaktif</option>
+          <option value="po30">PO 30D</option>
+          <option value="ready">Ready stock</option>
+          <option value="poclosed">PO sudah tutup</option>
         </select>
         <div class="spacer"></div>
         <button class="btn primary" id="saveAll" disabled>Simpan perubahan</button>
@@ -212,16 +218,23 @@
         <select id="bulkMode" style="width:auto"><option value="set">Ganti stok jadi</option><option value="add">Tambah stok</option><option value="subtract">Kurangi stok</option></select>
         <input type="number" id="bulkValue" min="0" value="0" style="width:90px">
         <button class="btn sm" id="bulkStockBtn">Terapkan stok</button>
+        <button class="btn sm" id="bulkPoBtn" style="margin-left:12px">Jadikan PO 30D</button>
+        <button class="btn sm" id="bulkReadyBtn">Jadikan ready stock</button>
+        <label for="bulkClose" style="margin:0 0 0 12px">Tutup PO</label>
+        <input type="date" id="bulkClose" style="width:auto">
+        <button class="btn sm" id="bulkCloseBtn">Terapkan tanggal</button>
+        <button class="btn sm" id="bulkCloseClear">Hapus tanggal</button>
         <span class="spacer"></span>
         <button class="btn sm" id="bulkArchiveBtn">Arsipkan</button>
         <button class="btn sm" id="bulkRestoreBtn">Pulihkan</button>
         <button class="btn danger sm" id="bulkDeleteBtn">Hapus terpilih</button>
       </div>
+      <p class="meta" style="margin-bottom:10px">Tutup PO = hari terakhir produk bisa dipesan. Lewat pukul 23.59 WIB, produk otomatis diarsipkan dari website. Kosong = buka terus. Ready stock tidak punya tanggal tutup.</p>
       <div class="table-wrap">
         <table>
           <thead><tr>
             <th><input type="checkbox" id="checkAll" title="Centang semua yang tampil"></th>
-            <th>Kode</th><th>Foto</th><th>Koleksi</th><th>Harga</th><th>Stok</th><th>Material</th><th>Mutiara</th><th>Kategori</th><th>Ukuran</th><th>Kode supplier</th><th>Aktif</th><th></th>
+            <th>Kode</th><th>Foto</th><th>Koleksi</th><th>Harga</th><th>Stok</th><th>Material</th><th>Mutiara</th><th>Kategori</th><th>Ukuran</th><th>Kode supplier</th><th>PO 30D</th><th>Tutup PO</th><th>Aktif</th><th></th>
           </tr></thead>
           <tbody id="productRows"></tbody>
         </table>
@@ -402,7 +415,7 @@
   function orderCard(o){
     var addr = [o.address, o.district, o.city, o.province].filter(Boolean).join(', ') + (o.postal_code ? ' ' + o.postal_code : '');
     var items = o.items.map(function(i){
-      return '<div><span>' + esc(i.code) + (i.size ? ' · uk ' + esc(i.size) : '') + ' ×' + i.qty +
+      return '<div><span>' + esc(i.code) + (i.size ? ' · uk ' + esc(i.size) : '') + ' ×' + i.qty + (i.stock_type === 'po30' ? ' <b>[PO 30D]</b>' : '') +
         (i.supplier_code ? '<span class="sup">' + esc(i.supplier_code) + '</span>' : '') + '</span><span>' + rp(i.price * i.qty) + '</span></div>';
     }).join('');
     var act = '';
@@ -498,6 +511,19 @@
   $('#bulkStockBtn').addEventListener('click', function(){
     bulk('bulk-stock', { ids: selectedIds(), mode: $('#bulkMode').value, value: $('#bulkValue').value }, function(r){ return 'Stok ' + r.updated + ' produk diperbarui'; });
   });
+  function setType(type, label){
+    bulk('bulk-stock-type', { ids: selectedIds(), stock_type: type }, function(r){ return r.updated + ' produk jadi ' + label; });
+  }
+  $('#bulkPoBtn').addEventListener('click', function(){ setType('po30', 'PO 30D'); });
+  $('#bulkReadyBtn').addEventListener('click', function(){ setType('ready', 'ready stock'); });
+  $('#bulkCloseBtn').addEventListener('click', function(){
+    var d = $('#bulkClose').value;
+    if (!d) return toast('Pilih tanggal tutup PO dulu', true);
+    bulk('bulk-po-close', { ids: selectedIds(), po_close_date: d }, function(r){ return 'Tanggal tutup PO ' + r.updated + ' produk tersimpan'; });
+  });
+  $('#bulkCloseClear').addEventListener('click', function(){
+    bulk('bulk-po-close', { ids: selectedIds(), po_close_date: '' }, function(r){ return 'Tanggal tutup PO ' + r.updated + ' produk dihapus'; });
+  });
   $('#bulkArchiveBtn').addEventListener('click', function(){
     bulk('bulk-archive', { ids: selectedIds(), archived: true }, function(r){ return r.updated + ' produk diarsipkan (disembunyikan dari toko)'; });
   });
@@ -521,8 +547,10 @@
   }
   async function loadProducts(){
     try { products = await api('/products'); dirty = {}; $('#checkAll').checked = false; renderProducts(); updateBulkBar(); }
-    catch(e){ $('#productRows').innerHTML = '<tr><td colspan="13" class="empty">' + esc(e.message) + '</td></tr>'; }
+    catch(e){ $('#productRows').innerHTML = '<tr><td colspan="15" class="empty">' + esc(e.message) + '</td></tr>'; }
   }
+  function todayWib(){ return new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10); }
+  function poClosed(p){ return !!p.po_close_date && p.po_close_date < todayWib(); }
   function renderProducts(){
     var q = $('#productSearch').value.trim().toLowerCase();
     var f = $('#productFilter').value;
@@ -534,9 +562,11 @@
       if (f === 'nophoto') return !p.photo;
       if (f === 'incomplete') return incomplete;
       if (f === 'inactive') return !p.active;
+      if (f === 'po30' || f === 'ready') return p.stock_type === f;
+      if (f === 'poclosed') return poClosed(p);
       return true;
     });
-    if (!rows.length){ $('#productRows').innerHTML = '<tr><td colspan="13" class="empty">Belum ada produk.</td></tr>'; return; }
+    if (!rows.length){ $('#productRows').innerHTML = '<tr><td colspan="15" class="empty">Belum ada produk.</td></tr>'; return; }
     $('#productRows').innerHTML = rows.map(function(p){
       var incomplete = !p.material || !p.pearl || !p.category;
       return '<tr data-id="' + p.id + '" class="' + (p.active ? '' : 'inactive') + (dirty[p.id] ? ' dirty' : '') + '">' +
@@ -553,6 +583,8 @@
         '<td><select data-f="category">' + opt(CAT, p.category, true) + '</select></td>' +
         '<td><select data-f="needs_size"><option value="false"' + (p.needs_size ? '' : ' selected') + '>All size</option><option value="true"' + (p.needs_size ? ' selected' : '') + '>4–13</option></select></td>' +
         '<td><input type="text" data-f="supplier_code" value="' + esc(p.supplier_code || '') + '" style="width:110px"></td>' +
+        '<td style="white-space:nowrap"><label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" data-f="stock_type"' + (p.stock_type === 'po30' ? ' checked' : '') + '><span>' + (p.stock_type === 'po30' ? 'PO 30D' : 'Ready stock') + '</span></label></td>' +
+        '<td><input type="date" data-f="po_close_date" value="' + esc(p.po_close_date || '') + '" aria-label="Tutup PO ' + esc(p.code) + '" style="width:140px">' + (poClosed(p) ? '<div class="meta">PO sudah tutup</div>' : '') + '</td>' +
         '<td><input type="checkbox" data-f="active"' + (p.active ? ' checked' : '') + '></td>' +
         '<td><button class="btn danger sm" data-del="' + p.id + '">Hapus</button></td>' +
       '</tr>';
@@ -568,8 +600,17 @@
     var id = el.closest('tr').dataset.id;
     var val = el.type === 'checkbox' ? el.checked : el.value;
     if (f === 'needs_size') val = val === 'true';
-    dirty[id] = dirty[id] || {}; dirty[id][f] = val;
-    var p = products.find(function(x){ return String(x.id) === id; }); if (p) p[f] = (f === 'price' || f === 'stock') ? Number(val) : val;
+    dirty[id] = dirty[id] || {};
+    var p = products.find(function(x){ return String(x.id) === id; });
+    // ceklis PO dan tanggal tutup saling mengikuti: ready stock = tanpa tanggal, ada tanggal = PO 30D
+    if (f === 'stock_type' || (f === 'po_close_date' && val)){
+      var row = el.closest('tr'), po = f === 'stock_type' ? el.checked : true;
+      if (f === 'stock_type') val = po ? 'po30' : 'ready';
+      var box = $('[data-f=stock_type]', row); box.checked = po; box.nextElementSibling.textContent = po ? 'PO 30D' : 'Ready stock';
+      dirty[id].stock_type = p.stock_type = po ? 'po30' : 'ready';
+      if (!po){ $('[data-f=po_close_date]', row).value = ''; dirty[id].po_close_date = p.po_close_date = ''; }
+    }
+    dirty[id][f] = val; if (p) p[f] = (f === 'price' || f === 'stock') ? Number(val) : val;
     el.closest('tr').classList.add('dirty');
     $('#saveAll').disabled = false;
   });
@@ -653,6 +694,11 @@
     catch(err){ toast(err.message, true); }
   });
 
+  // isi tanggal tutup = PO 30D; pilih ready stock = tanggal dikosongkan
+  $('#addForm').addEventListener('change', function(e){
+    if (e.target.name === 'po_close_date' && e.target.value) this.elements.stock_type.value = 'po30';
+    if (e.target.name === 'stock_type' && e.target.value === 'ready') this.elements.po_close_date.value = '';
+  });
   $('#addForm').addEventListener('submit', async function(e){
     e.preventDefault();
     var fd = new FormData(this), body = {};

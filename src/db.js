@@ -108,6 +108,16 @@ function ensureColumn(table, col, type) {
   if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
 }
 ensureColumn('products', 'collection', 'TEXT');
+ensureColumn('products', 'po_close_date', 'TEXT'); // hari terakhir PO bisa dipesan (YYYY-MM-DD, WIB); NULL = tanpa batas
+ensureColumn('products', 'stock_type', 'TEXT'); // 'po30' = PO 30 hari | 'ready' = ready stock
+ensureColumn('order_items', 'stock_type', 'TEXT'); // status saat dipesan
+// produk lama yang belum punya status ditebak dari kode 30D di nama; pilihan admin tidak pernah ditimpa
+{
+  const { guessStockType } = require('./stockType');
+  const setType = db.prepare('UPDATE products SET stock_type = ? WHERE id = ?');
+  const rows = db.prepare("SELECT id, name FROM products WHERE stock_type IS NULL OR stock_type = ''").all();
+  db.transaction(() => { for (const p of rows) setType.run(guessStockType(p.name), p.id); })();
+}
 ensureColumn('products', 'photo', 'TEXT'); // nama file di DATA_DIR/photos
 // foto etalase: 1 foto per nama koleksi
 db.exec('CREATE TABLE IF NOT EXISTS collection_photos (collection TEXT PRIMARY KEY, photo TEXT NOT NULL)');

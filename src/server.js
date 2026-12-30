@@ -7,6 +7,8 @@ const crypto = require('crypto');
 const { query, withTx, getSettings, DEFAULT_SETTINGS, dbPath, dataDir } = require('./db');
 const pool = { query }; // nama lama, isinya SQLite
 const auth = require('./auth');
+const { todayWib, parseCloseDate, isPast } = require('./poClose');
+const { normalizeStockType, guessStockType } = require('./stockType');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -139,7 +141,7 @@ function limiter(max, windowMs) {
 async function loadOrder(db, where, params) {
   const { rows } = await db.query(`SELECT * FROM orders WHERE ${where}`, params);
   if (!rows[0]) return null;
-  const items = await db.query('SELECT product_code, supplier_code, size, price, qty FROM order_items WHERE order_id = $1 ORDER BY id', [rows[0].id]);
+  const items = await db.query('SELECT product_code, supplier_code, size, price, qty, stock_type FROM order_items WHERE order_id = $1 ORDER BY id', [rows[0].id]);
   return { ...rows[0], items: items.rows };
 }
 
@@ -148,7 +150,7 @@ function waMessage(settings, order) {
     `Halo admin ${settings.store_name}, saya mau konfirmasi pesanan:`,
     '',
     `No. Pesanan: *${order.order_no}*`,
-    ...order.items.map(i => `- ${i.product_code}${i.size ? ' (ukuran ' + i.size + ')' : ''} x${i.qty} = ${rupiah(i.price * i.qty)}`),
+    ...order.items.map(i => `- ${i.product_code}${i.size ? ' (ukuran ' + i.size + ')' : ''} x${i.qty} = ${rupiah(i.price * i.qty)}${i.stock_type === 'po30' ? ' [PO 30 hari]' : ''}`),
     `Total: *${rupiah(order.total)}* (belum termasuk ongkir JNT, dibayar penerima)`,
     '',
     `Nama: ${order.name}`,
@@ -385,10 +387,19 @@ app.get('/api/collections', async (req, res) => {
   res.json(Object.fromEntries(rows.map(r => [r.collection, photoUrl(r.photo)])));
 });
 
+// Arsipkan otomatis produk PO yang tanggal tutupnya sudah lewat. Dipanggil setiap daftar produk
+// dibaca, saat checkout, dan lewat timer, jadi produk hilang dari toko tepat setelah pukul 23.59 WIB.
+async function archiveClosedPo(db = pool) {
+  const r = await db.query(
+    "UPDATE products SET active = FALSE, updated_at = now() WHERE active = TRUE AND stock_type = 'po30' AND po_close_date < $1", [todayWib()]);
+  if (r.rowCount) console.log(`Auto-arsip ${r.rowCount} produk PO yang sudah tutup.`);
+}
+
 // Format persis seperti yang dibaca index.html di repo zupazupazuu/pearls
 app.get('/api/products', async (req, res) => {
+  await archiveClosedPo();
   const { rows } = await pool.query(
-    `SELECT code, name, collection, price, stock, material, pearl, category, needs_size, photo FROM products
+    `SELECT code, name, collection, price, stock, material, pearl, category, needs_size, photo, po_close_date, stock_type FROM products
      WHERE active = TRUE
      ORDER BY sort_order, code`
   );
@@ -405,6 +416,8 @@ app.get('/api/products', async (req, res) => {
     stock: p.stock,
     needsSize: p.needs_size,
     photo: photoUrl(p.photo),
+    poCloseDate: p.po_close_date || null,
+    stockType: p.stock_type || 'ready',
   })));
 });
 
@@ -470,13 +483,15 @@ app.post('/api/orders', limiter(15, 60 * 60 * 1000), async (req, res) => {
   const hours = Number(s.payment_hours) || 24;
   const prefix = (s.order_prefix || 'ZP').replace(/[^A-Z0-9]/gi, '').toUpperCase() || 'ZP';
 
+  await archiveClosedPo();
   const order = await withTx(async (c) => {
     const info = new Map();
     // stok hanya DICEK di sini; baru dipotong saat admin centang "sudah dibayar"
     for (const code of [...perCode.keys()].sort()) {
       const qty = perCode.get(code);
-      const r = await c.query('SELECT price, supplier_code, needs_size, stock, active FROM products WHERE code = $1', [code]);
+      const r = await c.query('SELECT price, supplier_code, needs_size, stock, active, po_close_date, stock_type FROM products WHERE code = $1', [code]);
       const p = r.rows[0];
+      if (p && isPast(p.po_close_date)) throw bad(`Maaf, PO untuk ${code} sudah ditutup.`, { code, stock: 0 });
       if (!p || !p.active) throw bad(`Kode ${code} tidak ditemukan.`, { code, stock: 0 });
       if (p.stock === 0) throw bad(`Maaf, ${code} sudah habis.`, { code, stock: 0 });
       if (p.stock < qty) throw bad(`Stok ${code} tinggal ${p.stock}.`, { code, stock: p.stock });
@@ -485,7 +500,7 @@ app.post('/api/orders', limiter(15, 60 * 60 * 1000), async (req, res) => {
     const items = [...lines.values()].map(l => {
       const p = info.get(l.code);
       if (p.needs_size && !l.size) throw bad(`Pilih ukuran untuk ${l.code}.`, { code: l.code });
-      return { product_code: l.code, size: p.needs_size ? l.size : null, qty: l.qty, price: p.price, supplier_code: p.supplier_code };
+      return { product_code: l.code, size: p.needs_size ? l.size : null, qty: l.qty, price: p.price, supplier_code: p.supplier_code, stock_type: p.stock_type };
     });
     const total = items.reduce((t, i) => t + i.price * i.qty, 0);
     const ins = await c.query(
@@ -500,8 +515,8 @@ app.post('/api/orders', limiter(15, 60 * 60 * 1000), async (req, res) => {
     await c.query('UPDATE orders SET order_no = $1 WHERE id = $2', [order_no, id]);
     for (const it of items) {
       await c.query(
-        'INSERT INTO order_items (order_id, product_code, supplier_code, size, price, qty) VALUES ($1,$2,$3,$4,$5,$6)',
-        [id, it.product_code, it.supplier_code, it.size, it.price, it.qty]
+        'INSERT INTO order_items (order_id, product_code, supplier_code, size, price, qty, stock_type) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+        [id, it.product_code, it.supplier_code, it.size, it.price, it.qty, it.stock_type]
       );
     }
     return { order_no, name, phone, email, address, province, city, district, postal_code, note, total, items, expires_at: ins.rows[0].expires_at };
@@ -571,12 +586,23 @@ admin.get('/stats', async (req, res) => {
 
 // produk
 admin.get('/products', async (req, res) => {
+  await archiveClosedPo();
   const q = `%${clean(req.query.q, 60)}%`;
   const { rows } = await pool.query(
     `SELECT * FROM products WHERE code LIKE $1 OR COALESCE(supplier_code,'') LIKE $1 OR COALESCE(category,'') LIKE $1 OR COALESCE(collection,'') LIKE $1
      ORDER BY sort_order, code`, [q]);
   res.json(rows);
 });
+
+function closeDateFrom(v) {
+  const d = parseCloseDate(v);
+  if (d === null) throw bad('Tanggal tutup PO tidak valid.');
+  if (isPast(d)) throw bad('Tanggal tutup PO sudah lewat.');
+  return d || null;
+}
+// Diaktifkan lagi setelah PO tutup: tanggal lama dikosongkan, kalau tidak produk langsung terarsip lagi.
+const clearPastDates = ids => pool.query(
+  `UPDATE products SET po_close_date = NULL WHERE po_close_date < $1 AND id IN (${inList(ids, 1)})`, [todayWib(), ...ids]);
 
 function productFromBody(b, partial = false) {
   const out = {};
@@ -606,6 +632,13 @@ function productFromBody(b, partial = false) {
   if (!partial || b.needs_size !== undefined) out.needs_size = toBool(b.needs_size, false);
   if (!partial || b.active !== undefined) out.active = toBool(b.active, true);
   if (!partial || b.sort_order !== undefined) out.sort_order = toInt(b.sort_order) ?? 0;
+  if (!partial || b.po_close_date !== undefined) out.po_close_date = closeDateFrom(b.po_close_date);
+  const type = normalizeStockType(b.stock_type);
+  if (type === null) throw bad('Status harus PO 30D atau ready stock.');
+  if (type) out.stock_type = type;
+  else if (out.po_close_date) out.stock_type = 'po30'; // diberi tanggal tutup = PO
+  else if (!partial) out.stock_type = guessStockType(out.name);
+  if (out.stock_type === 'ready') out.po_close_date = null; // ready stock tidak punya tanggal tutup
   return out;
 }
 
@@ -613,9 +646,9 @@ admin.post('/products', async (req, res) => {
   const p = productFromBody(req.body || {});
   try {
     const { rows } = await pool.query(
-      `INSERT INTO products (code, name, collection, price, stock, supplier_code, material, pearl, category, needs_size, note, active, sort_order)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
-      [p.code, p.name, p.collection, p.price, p.stock, p.supplier_code, p.material, p.pearl, p.category, p.needs_size, p.note, p.active, p.sort_order]);
+      `INSERT INTO products (code, name, collection, price, stock, supplier_code, material, pearl, category, needs_size, note, active, sort_order, po_close_date, stock_type)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+      [p.code, p.name, p.collection, p.price, p.stock, p.supplier_code, p.material, p.pearl, p.category, p.needs_size, p.note, p.active, p.sort_order, p.po_close_date, p.stock_type]);
     res.status(201).json(rows[0]);
   } catch (e) {
     if (e.code === '23505') throw bad(`Kode ${p.code} sudah ada.`);
@@ -628,6 +661,7 @@ admin.patch('/products/:id', async (req, res) => {
   const keys = Object.keys(p);
   if (!keys.length) throw bad('Tidak ada perubahan.');
   const sets = keys.map((k, i) => `${k} = $${i + 2}`).join(', ');
+  if (p.active) await clearPastDates([req.params.id]);
   try {
     const { rows } = await pool.query(
       `UPDATE products SET ${sets}, updated_at = now() WHERE id = $1 RETURNING *`,
@@ -663,8 +697,24 @@ admin.post('/products/bulk-stock', async (req, res) => {
 admin.post('/products/bulk-archive', async (req, res) => {
   const ids = idList(req.body?.ids);
   const archived = req.body?.archived !== false;
+  if (!archived) await clearPastDates(ids);
   const r = await pool.query(`UPDATE products SET active = $1, updated_at = now() WHERE id IN (${inList(ids, 1)})`, [!archived, ...ids]);
   res.json({ updated: r.rowCount, archived });
+});
+// tanggal tutup PO untuk banyak produk sekaligus ('' = hapus tanggal, PO buka terus)
+admin.post('/products/bulk-po-close', async (req, res) => {
+  const ids = idList(req.body?.ids);
+  const date = closeDateFrom(req.body?.po_close_date);
+  const r = await pool.query(`UPDATE products SET po_close_date = $1${date ? ", stock_type = 'po30'" : ''}, updated_at = now() WHERE id IN (${inList(ids, 1)})`, [date, ...ids]);
+  res.json({ updated: r.rowCount, po_close_date: date });
+});
+// ceklis PO 30D / ready stock untuk banyak produk sekaligus
+admin.post('/products/bulk-stock-type', async (req, res) => {
+  const ids = idList(req.body?.ids);
+  const type = normalizeStockType(req.body?.stock_type);
+  if (!type) throw bad('Status harus PO 30D atau ready stock.');
+  const r = await pool.query(`UPDATE products SET stock_type = $1${type === 'ready' ? ', po_close_date = NULL' : ''}, updated_at = now() WHERE id IN (${inList(ids, 1)})`, [type, ...ids]);
+  res.json({ updated: r.rowCount, stock_type: type });
 });
 admin.post('/products/bulk-delete', async (req, res) => {
   const ids = idList(req.body?.ids);
@@ -729,6 +779,8 @@ const TEMPLATE_COLS = [
   { header: 'catatan', key: 'note', width: 30 },
   { header: 'aktif', key: 'active', width: 8 },
   { header: 'urutan', key: 'sort_order', width: 8 },
+  { header: 'ketersediaan', key: 'stock_type', width: 14 },
+  { header: 'tanggal_tutup_po', key: 'po_close_date', width: 18 },
 ];
 
 async function sendWorkbook(res, wb, filename) {
@@ -766,6 +818,8 @@ admin.get('/products/template.xlsx', async (req, res) => {
     ['nama: opsional. Kosong = yang tampil di toko adalah kodenya.'],
     ['aktif: ya / tidak. "tidak" = disembunyikan dari toko.'],
     ['urutan: angka kecil tampil duluan.'],
+    ['ketersediaan: PO 30D atau ready stock. Kosong = produk baru ditebak dari kode 30D di nama, produk lama tidak berubah.'],
+    ['tanggal_tutup_po: hari terakhir PO bisa dipesan, contoh 31/01/2027 (opsional). Setelah itu produk otomatis diarsipkan. Kosong = buka terus.'],
     ['Kode yang sudah ada akan di-update, kode baru akan ditambahkan.'],
   ].forEach(r => info.addRow(r));
   info.getColumn(1).width = 90;
@@ -781,6 +835,7 @@ admin.get('/products/export.xlsx', async (req, res) => {
     ...r,
     material: MATERIALS[r.material] || '', pearl: PEARLS[r.pearl] || '', category: CATEGORIES[r.category] || '',
     needs_size: r.needs_size ? 'ya' : 'tidak', active: r.active ? 'ya' : 'tidak',
+    stock_type: r.stock_type === 'po30' ? 'PO 30D' : 'ready stock',
   }));
   styleHeader(ws);
   await sendWorkbook(res, wb, `produk-pearls-${new Date().toISOString().slice(0, 10)}.xlsx`);
@@ -808,6 +863,8 @@ admin.post('/products/import', upload.single('file'), async (req, res) => {
     note: ['catatan', 'note', 'keterangan'],
     active: ['aktif', 'active', 'status'],
     sort_order: ['urutan', 'sort', 'sort_order', 'no'],
+    stock_type: ['ketersediaan', 'po_ready', 'stock_type'],
+    po_close_date: ['tanggal_tutup_po', 'tanggal tutup po', 'tutup_po', 'tutup po', 'po_close_date'],
   };
   const colIdx = {};
   ws.getRow(1).eachCell((cell, col) => {
@@ -836,6 +893,13 @@ admin.post('/products/import', upload.single('file'), async (req, res) => {
     if (colIdx.material && material === undefined) return errors.push({ row: n, code, error: 'Material harus tembaga/silver' });
     if (colIdx.pearl && pearl === undefined) return errors.push({ row: n, code, error: 'Mutiara harus freshwater/akoya/south sea/tahitian' });
     if (colIdx.category && category === undefined) return errors.push({ row: n, code, error: 'Kategori harus cincin/kalung/anting/gelang' });
+    const closeCell = get('po_close_date');
+    const po_close_date = colIdx.po_close_date ? parseCloseDate(closeCell instanceof Date ? closeCell : cellText(closeCell)) : undefined;
+    if (po_close_date === null) return errors.push({ row: n, code, error: 'Tanggal tutup PO tidak valid (contoh 31/01/2027)' });
+    let stock_type = normalizeStockType(cellText(get('stock_type')));
+    if (stock_type === null) return errors.push({ row: n, code, error: 'Ketersediaan harus PO 30D atau ready stock' });
+    if (stock_type === 'ready' && po_close_date) return errors.push({ row: n, code, error: 'Ready stock tidak boleh punya tanggal tutup PO' });
+    if (!stock_type && po_close_date) stock_type = 'po30';
     seen.add(code);
     parsed.push({
       code, price, stock,
@@ -847,6 +911,8 @@ admin.post('/products/import', upload.single('file'), async (req, res) => {
       note: colIdx.note ? clean(cellText(get('note')), 200) || null : undefined,
       active: colIdx.active ? toBool(cellText(get('active')), true) : undefined,
       sort_order: colIdx.sort_order ? toInt(get('sort_order')) ?? 0 : undefined,
+      stock_type: stock_type || undefined,
+      po_close_date: stock_type === 'ready' ? null : po_close_date === undefined ? undefined : po_close_date || null,
     });
   });
   if (parsed.length > 5000) throw bad('Maksimal 5000 baris per upload.');
@@ -857,7 +923,7 @@ admin.post('/products/import', upload.single('file'), async (req, res) => {
       const ex = await c.query('SELECT id FROM products WHERE code = $1', [p.code]);
       if (ex.rows[0]) {
         const fields = { price: p.price };
-        for (const k of ['supplier_code', 'material', 'pearl', 'category', 'needs_size', 'name', 'collection', 'note', 'active', 'sort_order']) if (p[k] !== undefined) fields[k] = p[k];
+        for (const k of ['supplier_code', 'material', 'pearl', 'category', 'needs_size', 'name', 'collection', 'note', 'active', 'sort_order', 'po_close_date', 'stock_type']) if (p[k] !== undefined) fields[k] = p[k];
         const keys = Object.keys(fields);
         let sets = keys.map((k, i) => `${k} = $${i + 2}`).join(', ');
         const vals = keys.map(k => fields[k]);
@@ -869,10 +935,10 @@ admin.post('/products/import', upload.single('file'), async (req, res) => {
         updated++;
       } else {
         await c.query(
-          `INSERT INTO products (code, name, collection, price, stock, supplier_code, material, pearl, category, needs_size, note, active, sort_order)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+          `INSERT INTO products (code, name, collection, price, stock, supplier_code, material, pearl, category, needs_size, note, active, sort_order, po_close_date, stock_type)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
           [p.code, p.name ?? null, p.collection ?? null, p.price, p.stock ?? 0, p.supplier_code ?? null, p.material ?? null, p.pearl ?? null, p.category ?? null,
-           p.needs_size ?? false, p.note ?? null, p.active ?? true, p.sort_order ?? 0]);
+           p.needs_size ?? false, p.note ?? null, p.active ?? true, p.sort_order ?? 0, p.po_close_date ?? null, p.stock_type || guessStockType(p.name)]);
         added++;
       }
     }
@@ -902,7 +968,7 @@ admin.get('/orders', async (req, res) => {
     const byId = new Map(rows.map(o => [o.id, o]));
     const ph = rows.map((_, i) => `$${i + 1}`).join(',');
     const its = await pool.query(
-      `SELECT order_id, product_code AS code, supplier_code, size, qty, price FROM order_items WHERE order_id IN (${ph}) ORDER BY id`,
+      `SELECT order_id, product_code AS code, supplier_code, size, qty, price, stock_type FROM order_items WHERE order_id IN (${ph}) ORDER BY id`,
       rows.map(o => o.id));
     for (const it of its.rows) { const { order_id, ...rest } = it; byId.get(order_id).items.push(rest); }
   }
@@ -1119,3 +1185,6 @@ app.listen(PORT, () => {
 });
 setInterval(expireOrders, 5 * 60 * 1000);
 expireOrders();
+const autoArchive = () => archiveClosedPo().catch(e => console.error('Auto-arsip PO gagal:', e.message));
+setInterval(autoArchive, 5 * 60 * 1000);
+autoArchive();
