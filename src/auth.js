@@ -1,6 +1,24 @@
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { dataDir } = require('./db');
 
-const SECRET = process.env.SESSION_SECRET || '';
+// Kunci untuk menandatangani sesi login. Pakai SESSION_SECRET kalau diisi;
+// kalau tidak, dibuat acak sekali lalu disimpan di volume supaya login tetap berlaku setelah deploy ulang.
+function loadSecret() {
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  const file = path.join(dataDir, 'session-secret');
+  try {
+    const saved = fs.readFileSync(file, 'utf8').trim();
+    if (saved.length >= 32) return saved;
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e;
+  }
+  const secret = crypto.randomBytes(48).toString('hex');
+  fs.writeFileSync(file, secret, { mode: 0o600 });
+  return secret;
+}
+const SECRET = loadSecret();
 const USERNAME = (process.env.ADMIN_USERNAME || 'admin').trim();
 const PASSWORD = process.env.ADMIN_PASSWORD || '';
 const COOKIE = 'zp_admin';
@@ -9,8 +27,8 @@ const SESSION_HOURS = 12;
 if (!PASSWORD || PASSWORD.length < 8) {
   console.warn('PERINGATAN: ADMIN_PASSWORD belum di-set atau kurang dari 8 karakter. Login admin dimatikan.');
 }
-if (!SECRET || SECRET.length < 32) {
-  console.warn('PERINGATAN: SESSION_SECRET belum di-set atau kurang dari 32 karakter. Login admin dimatikan.');
+if (SECRET.length < 32) {
+  console.warn('PERINGATAN: SESSION_SECRET kurang dari 32 karakter. Login admin dimatikan.');
 }
 
 const ready = () => PASSWORD.length >= 8 && SECRET.length >= 32;

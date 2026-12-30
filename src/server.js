@@ -537,7 +537,7 @@ app.get('/api/orders/track', limiter(30, 15 * 60 * 1000), async (req, res) => {
 const admin = express.Router();
 
 admin.post('/login', auth.loginLimiter, (req, res) => {
-  if (!auth.ready()) return res.status(503).json({ error: 'ADMIN_PASSWORD / SESSION_SECRET belum di-set di server.' });
+  if (!auth.ready()) return res.status(503).json({ error: 'ADMIN_PASSWORD belum diisi di Railway (minimal 8 karakter).' });
   if (!auth.checkPassword(req.body?.password, req.body?.username)) {
     req.loginRecord.count++;
     return res.status(401).json({ error: 'Username atau password salah.' });

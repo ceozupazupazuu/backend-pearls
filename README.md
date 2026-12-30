@@ -38,7 +38,7 @@ Ongkir JNT tetap dibayar penerima saat paket sampai. Total di pesanan cuma harga
    | `DATA_DIR` | `/data` |
    | `ADMIN_USERNAME` | username Toko Panel (default `admin`) |
    | `ADMIN_PASSWORD` | password Toko Panel (minimal 8 karakter, jangan dibagikan) |
-   | `SESSION_SECRET` | teks acak minimal 32 karakter (ketik asal saja, gabungan huruf & angka panjang) |
+   | `SESSION_SECRET` | opsional: kalau kosong, dibuat otomatis dan disimpan di volume |
    | `NODE_ENV` | `production` |
    | `CORS_ORIGINS` | `https://pearls.zupazupazuu.id` (sudah default, boleh tidak diisi) |
    | `FONNTE_TOKEN` | opsional: token device Fonnte untuk kirim resi otomatis via WA |
