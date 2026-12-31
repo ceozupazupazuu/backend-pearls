@@ -22,7 +22,7 @@ const DEFAULT_SETTINGS = {
   tagline: 'Mutiara air tawar & laut. Pilih kode, checkout, selesai.',
   store_open: 'true',
   closed_message: 'Toko sedang tutup. Nantikan sesi berikutnya ya.',
-  admin_wa: '6285954893440',
+  admin_wa: '6285288461556',
   bank_info: 'BCA 5776322641 a.n. CV Sukses Mandiri Zupa',
   payment_hours: '24',
   notes: 'Semua produk all size / adjustable.\nOngkir JNT dibayar penerima saat paket sampai.\nPesanan diproses setelah pembayaran dikonfirmasi admin.',
@@ -124,6 +124,11 @@ db.exec('CREATE TABLE IF NOT EXISTS collection_photos (collection TEXT PRIMARY K
 
 const insertSetting = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING');
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) insertSetting.run(k, v);
+// sekali saja: ganti nomor WA admin bawaan lama ke nomor brand ini (nomor yang sudah diubah admin tidak disentuh)
+if (db.pragma('user_version', { simple: true }) < 1) {
+  db.prepare("UPDATE settings SET value = ? WHERE key = 'admin_wa' AND value = '6285954893440'").run(DEFAULT_SETTINGS.admin_wa);
+  db.pragma('user_version = 1');
+}
 
 // ---- lapisan kecil supaya kode query tetap rapi ----
 // Parameter ditulis $1, $2, ... di SQL; boolean otomatis jadi 1/0;
