@@ -430,6 +430,7 @@ app.get('/api/store', async (req, res) => {
     name: s.store_name,
     open: s.store_open === 'true',
     closed_message: s.closed_message,
+    admin_wa: normPhone(s.admin_wa),
     notes: s.notes,
     bank_info: s.bank_info,
     payment_hours: Number(s.payment_hours) || 24,

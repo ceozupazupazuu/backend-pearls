@@ -124,10 +124,10 @@ db.exec('CREATE TABLE IF NOT EXISTS collection_photos (collection TEXT PRIMARY K
 
 const insertSetting = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING');
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) insertSetting.run(k, v);
-// sekali saja: ganti nomor WA admin bawaan lama ke nomor brand ini (nomor yang sudah diubah admin tidak disentuh)
-if (db.pragma('user_version', { simple: true }) < 1) {
-  db.prepare("UPDATE settings SET value = ? WHERE key = 'admin_wa' AND value = '6285954893440'").run(DEFAULT_SETTINGS.admin_wa);
-  db.pragma('user_version = 1');
+// sekali saja (31 Des 2026): pasang nomor WA admin resmi brand ini. Setelah itu nomor bebas diubah dari Toko Panel.
+if (db.pragma('user_version', { simple: true }) < 2) {
+  db.prepare("UPDATE settings SET value = ? WHERE key = 'admin_wa'").run(DEFAULT_SETTINGS.admin_wa);
+  db.pragma('user_version = 2');
 }
 
 // ---- lapisan kecil supaya kode query tetap rapi ----
